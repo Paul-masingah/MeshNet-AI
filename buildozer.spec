@@ -21,12 +21,7 @@ version      = 1.0.0
 # ── Python requirements ────────────────────────────────────────────────────────
 # All packages must be available as pre-compiled Android wheels or
 # buildable from source via p4a recipes.
-requirements = python3,\
-               kivy==2.3.0,\
-               kivymd==1.2.0,\
-               kivy_garden.mapview,\
-               pyjnius,\
-
+requirements = python3==3.11.5, hostpython3==3.11.5, kivy==2.3.0, kivymd==1.2.0, kivy_garden.mapview, pyjnius, pillow
 
 # Garden packages loaded at build time by the kivy-garden tool
 # Run:  garden install mapview  (before buildozer android debug)
@@ -69,7 +64,7 @@ android.permissions = \
     RECEIVE_BOOT_COMPLETED
 
 # ── Manifest meta-data ────────────────────────────────────────────────────────
-android.meta_data =
+# android.meta_data =
 
 # Extra uses-features for BT & Wi-Fi hardware requirements
 android.add_manifest_xml = \
