@@ -1,0 +1,55 @@
+# Local environment variables (never commit)
+.env.local
+.env*.local
+
+node_modules/
+dist/
+
+.buildozer/
+bin/
+*.deb
+
+# Ignore non-Kivy folders from the web repository
+public/
+backend/
+frontend/
+src/
+database/
+db/
+trio.bob/
+playground/
+scripts/
+settings/
+data/
+guidelines/
+
+# Files
+*.html
+*.pdf
+*.csv
+*.exe
+*.rai
+default_shadcn_theme.css
+offline_emergency_logs.json
+package-lock.json
+package.json
+pnpm-lock.yaml
+pnpm-workspace.yaml
+postcss.config.mjs
+vite.config.ts
+build.log
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Logs
+logs/*.log
+logs/*.enc
+handshake_log.enc
+offline_emergency_logs.json
