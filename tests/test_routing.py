@@ -98,3 +98,25 @@ def test_compute_empty_input():
     assert result.optimal_path   == []
     assert result.path_quality   == 0.0
     assert result.rejected_count == 0
+
+
+def test_parse_backend_node():
+    # Test our robust converter function with different key combinations
+    from routing import parse_backend_node, MeshNode
+    dummy_data = {
+        "id": "node-123",
+        "battery_percentage": 78,
+        "bluetooth_status": True,
+        "device": "smartphone",
+        "is_hq": True,
+        "latitude": 14.5,
+        "longitude": 120.9
+    }
+    parsed = parse_backend_node(dummy_data)
+    assert parsed.node_id == "node-123"
+    assert parsed.battery_level == 78.0
+    assert parsed.is_active is True
+    assert parsed.device_type == "smartphone"
+    assert parsed.has_weather_hq_signal is True
+    assert parsed.lat == 14.5
+    assert parsed.lon == 120.9

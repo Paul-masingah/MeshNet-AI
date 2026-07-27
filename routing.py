@@ -331,3 +331,59 @@ def mock_topology() -> list[MeshNode]:
                  device_type="smartphone", has_weather_hq_signal=False,
                  lat=34.0560, lon=-118.2530),
     ]
+
+
+def parse_backend_node(data: dict) -> MeshNode:
+    """
+    Robustly parses a JSON dictionary representing a node from any
+    MeshNet backend or Cloudant schema and converts it into a MeshNode instance.
+    """
+    nid = str(data.get("node_id") or data.get("id") or "UNKNOWN")
+
+    battery = data.get("battery_level") or data.get("battery_percentage") or data.get("battery") or 100.0
+    try:
+        battery = float(battery)
+    except (ValueError, TypeError):
+        battery = 100.0
+
+    is_active = data.get("is_active")
+    if is_active is None:
+        is_active = data.get("bluetooth_status")
+    if is_active is None:
+        is_active = data.get("active")
+    if is_active is None:
+        is_active = True
+    else:
+        is_active = bool(is_active)
+
+    dev_type = str(data.get("device_type") or data.get("device") or "unknown")
+
+    is_hq = data.get("has_weather_hq_signal")
+    if is_hq is None:
+        is_hq = data.get("is_hq")
+    if is_hq is None:
+        is_hq = False
+    else:
+        is_hq = bool(is_hq)
+
+    lat = data.get("lat") or data.get("latitude") or 0.0
+    try:
+        lat = float(lat)
+    except (ValueError, TypeError):
+        lat = 0.0
+
+    lon = data.get("lon") or data.get("longitude") or data.get("lng") or 0.0
+    try:
+        lon = float(lon)
+    except (ValueError, TypeError):
+        lon = 0.0
+
+    return MeshNode(
+        node_id=nid,
+        battery_level=battery,
+        is_active=is_active,
+        device_type=dev_type,
+        has_weather_hq_signal=is_hq,
+        lat=lat,
+        lon=lon
+    )
