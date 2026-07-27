@@ -30,6 +30,7 @@ from kivy.properties import (
 )
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.scrollview import ScrollView
+from kivy.uix.textinput import TextInput
 from kivy.utils import platform
 
 
@@ -146,6 +147,133 @@ class HopLogView(ScrollView):
         self._count = 0
 
 
+# ── Backend manual configuration and retry card ───────────────────────────────
+
+class BackendConnectionCard(MDCard):
+    """
+    A card that shows manual backend configuration and connection retry options.
+    Styled with a dark background, blue border, retry button, text input for
+    custom IP configuration, and a connect button.
+    """
+
+    def __init__(self, connect_callback=None, **kwargs):
+        super().__init__(**kwargs)
+        self.orientation = "vertical"
+        self.padding = "12dp"
+        self.spacing = "8dp"
+        self.radius = [12, 12, 12, 12]
+        self.size_hint_y = None
+        self.height = "165dp"
+        self.elevation = 4
+
+        # Blue-ish background and custom border line
+        self.md_bg_color = (0.07, 0.11, 0.2, 1)
+        self.line_color = (0.12, 0.45, 0.9, 0.5)
+        self.line_width = 1.2
+
+        self._connect_cb = connect_callback
+
+        # ── Title Row ────────────────────────────────────────────────────────
+        title_row = MDBoxLayout(
+            orientation="horizontal",
+            size_hint_y=None,
+            height="36dp",
+            spacing="8dp"
+        )
+        # Wifi symbol using standard text representation
+        wifi_icon = MDLabel(
+            text="[color=1a8cff]🛜[/color]",
+            size_hint_x=None,
+            width="28dp",
+            font_style="Subtitle1",
+            markup=True
+        )
+        title_label = MDLabel(
+            text="[b]No MeshNet Found[/b]",
+            font_style="Subtitle1",
+            theme_text_color="Primary",
+            markup=True
+        )
+        self.retry_button = MDRaisedButton(
+            text="Retry",
+            font_style="Caption",
+            size_hint_x=None,
+            width="64dp",
+            size_hint_y=None,
+            height="32dp",
+            md_bg_color=(0.12, 0.45, 0.9, 1),
+            on_release=self._on_retry_pressed
+        )
+        title_row.add_widget(wifi_icon)
+        title_row.add_widget(title_label)
+        title_row.add_widget(self.retry_button)
+        self.add_widget(title_row)
+
+        # ── Description ──────────────────────────────────────────────────────
+        self.desc_label = MDLabel(
+            text="No MeshNet backend found. Configure manually or ensure backend is running on the same network.",
+            theme_text_color="Secondary",
+            font_style="Caption",
+            size_hint_y=None,
+            height="34dp"
+        )
+        self.add_widget(self.desc_label)
+
+        # ── Input Row ────────────────────────────────────────────────────────
+        input_row = MDBoxLayout(
+            orientation="horizontal",
+            size_hint_y=None,
+            height="40dp",
+            spacing="8dp"
+        )
+        self.url_input = TextInput(
+            text="http://192.168.x.x:4000",
+            hint_text="http://192.168.x.x:4000",
+            multiline=False,
+            background_color=(0.04, 0.06, 0.12, 1),
+            foreground_color=(0.9, 0.95, 1, 1),
+            cursor_color=(0.12, 0.45, 0.9, 1),
+            padding=[8, 10, 8, 8],
+            font_size="13sp",
+            size_hint_x=0.75
+        )
+        self.connect_button = MDRaisedButton(
+            text="Connect",
+            font_style="Button",
+            size_hint_x=0.25,
+            size_hint_y=None,
+            height="36dp",
+            md_bg_color=(0.2, 0.25, 0.35, 1),
+            on_release=self._on_connect_pressed
+        )
+        input_row.add_widget(self.url_input)
+        input_row.add_widget(self.connect_button)
+        self.add_widget(input_row)
+
+    def set_connect_callback(self, cb) -> None:
+        self._connect_cb = cb
+
+    def set_loading(self, loading: bool) -> None:
+        """Disable or enable components during connecting state."""
+        self.retry_button.disabled = loading
+        self.connect_button.disabled = loading
+        self.url_input.disabled = loading
+        if loading:
+            self.connect_button.text = "..."
+            self.retry_button.text = "..."
+        else:
+            self.connect_button.text = "Connect"
+            self.retry_button.text = "Retry"
+
+    def _on_retry_pressed(self, *_) -> None:
+        if self._connect_cb:
+            self._connect_cb(self.url_input.text, is_retry=True)
+
+    def _on_connect_pressed(self, *_) -> None:
+        if self._connect_cb:
+            self._connect_cb(self.url_input.text, is_retry=False)
+
+
 # ── Left panel ────────────────────────────────────────────────────────────────
 
 class LeftPanel(MDCard):
@@ -173,6 +301,16 @@ class LeftPanel(MDCard):
         )
         self.add_widget(self._header)
 
+        # ── Backend Connection Banner Container ───────────────────────────────
+        self._backend_container = MDBoxLayout(
+            orientation="vertical",
+            size_hint_y=None,
+            height="165dp"
+        )
+        self._backend_card = BackendConnectionCard()
+        self._backend_container.add_widget(self._backend_card)
+        self.add_widget(self._backend_container)
+
         # ── Status indicators row ─────────────────────────────────────────────
         self._status_row = MDBoxLayout(
             orientation = "horizontal",
@@ -195,9 +333,15 @@ class LeftPanel(MDCard):
             theme_text_color = "Hint",
             font_style       = "Caption",
         )
+        self._backend_label = MDLabel(
+            text             = "Backend: OFFLINE",
+            theme_text_color = "Error",
+            font_style       = "Caption",
+        )
         self._status_row.add_widget(self._bt_label)
         self._status_row.add_widget(self._wifi_label)
         self._status_row.add_widget(self._log_label)
+        self._status_row.add_widget(self._backend_label)
         self.add_widget(self._status_row)
 
         # ── Scenario selector row ─────────────────────────────────────────────
@@ -270,6 +414,26 @@ class LeftPanel(MDCard):
         self._broadcast_cb = None   # injected by MeshNetRootWidget
 
     # ── Public API ────────────────────────────────────────────────────────────
+
+    def show_backend_card(self, show: bool) -> None:
+        """Dynamically collapse or expand the backend card space."""
+        if show:
+            self._backend_container.height = "165dp"
+            self._backend_container.opacity = 1
+            self._backend_card.disabled = False
+        else:
+            self._backend_container.height = "0dp"
+            self._backend_container.opacity = 0
+            self._backend_card.disabled = True
+
+    def set_backend_status(self, connected: bool, url: str = "") -> None:
+        if connected:
+            self._backend_label.text = "Backend: ONLINE"
+            self._backend_label.theme_text_color = "Custom"
+            self._backend_label.text_color = (0.15, 0.85, 0.4, 1.0)
+        else:
+            self._backend_label.text = "Backend: OFFLINE"
+            self._backend_label.theme_text_color = "Error"
 
     def set_hardware_state(self, bt_state: str, wifi_state: str) -> None:
         self._bt_label.text   = f"BT: {bt_state}"
@@ -438,6 +602,11 @@ class MeshNetRootWidget(MDBoxLayout):
         self.spacing     = "8dp"
         self.padding     = "8dp"
 
+        # ── Backend Connectivity State ────────────────────────────────────────
+        self.backend_connected = False
+        self.backend_url = "http://127.0.0.1:4000"  # default local backend
+        self._backend_nodes = []
+
         # ── Engine instances ──────────────────────────────────────────────────
         self._routing_engine  = RoutingEngine()
         self._hs_logger       = HandshakeLogger()
@@ -453,6 +622,7 @@ class MeshNetRootWidget(MDBoxLayout):
         self._left.set_broadcast_callback(self._on_broadcast_sos)
         self._right.set_satellite_callback(self._on_sat_toggle)
         self._right.set_centre_callback(self._on_centre_path)
+        self._left._backend_card.set_connect_callback(self.check_backend_connection)
 
         # ── State ─────────────────────────────────────────────────────────────
         self._current_result = None
@@ -466,11 +636,18 @@ class MeshNetRootWidget(MDBoxLayout):
     def _post_init(self, dt) -> None:
         """Called one frame after the widget tree is ready."""
         self._right.init_map_manager()
+
+        # Initial check to see if backend is running on start
+        self.check_backend_connection(self.backend_url)
+
         self._refresh_topology()
         # Poll hardware state every 5 s and update status bar
         Clock.schedule_interval(self._poll_hardware, 5.0)
         # Refresh log count every 10 s
         Clock.schedule_interval(self._refresh_log_count, 10.0)
+        # Periodically poll backend if connected
+        Clock.schedule_interval(self._poll_backend_topology, 8.0)
+
         self._refresh_log_count(0)
         logger.info("[UI] MeshNetRootWidget initialised.")
 
@@ -478,11 +655,133 @@ class MeshNetRootWidget(MDBoxLayout):
         """Called by MeshNetApp.on_stop()."""
         self._broadcast_engine.abort()
 
+    # ── Backend connection checking & polling ─────────────────────────────────
+
+    def check_backend_connection(self, url: str, is_retry: bool = False) -> None:
+        """Trigger connection check to backend in a background thread."""
+        self._left._backend_card.set_loading(True)
+        threading.Thread(target=self._async_check, args=(url,), daemon=True).start()
+
+    def _async_check(self, url: str) -> None:
+        import urllib.request
+        import json
+
+        # Clean URL (e.g. remove trailing slash)
+        url = url.strip().rstrip('/')
+        if not url.startswith("http://") and not url.startswith("https://"):
+            url = "http://" + url
+
+        success = False
+        nodes_fetched = []
+        try:
+            req_url = f"{url}/api/mesh/topology"
+            logger.info("[BACKEND] Querying %s", req_url)
+
+            req = urllib.request.Request(
+                req_url,
+                headers={'User-Agent': 'MeshNet-AI-App'}
+            )
+            with urllib.request.urlopen(req, timeout=4.0) as response:
+                if response.status == 200:
+                    data = json.loads(response.read().decode('utf-8'))
+                    nodes_data = data.get("nodes")
+                    if isinstance(nodes_data, list):
+                        nodes_fetched = nodes_data
+                        success = True
+                    else:
+                        # Fallback if topology endpoint succeeds but is non-standard
+                        success = True
+        except Exception as exc:
+            logger.warning("[BACKEND] Failed connection to %s: %s", url, exc)
+
+        # Schedule UI update on Kivy's main thread
+        Clock.schedule_once(lambda dt: self._on_connection_checked(success, url, nodes_fetched), 0)
+
+    def _on_connection_checked(self, success: bool, url: str, nodes_data: list) -> None:
+        self._left._backend_card.set_loading(False)
+        if success:
+            self.backend_connected = True
+            self.backend_url = url
+            self._left.show_backend_card(False)
+            self._left.set_backend_status(True, url)
+
+            # Convert JSON nodes to MeshNode objects
+            parsed_nodes = []
+            for n_dict in nodes_data:
+                parsed_nodes.append(self._parse_backend_node(n_dict))
+
+            # Save fetched nodes
+            self._backend_nodes = parsed_nodes
+
+            # Force topology refresh
+            self._refresh_topology()
+            Snackbar(text="⚡ Connected to MeshNet Backend!", duration=2).open()
+        else:
+            self.backend_connected = False
+            self._left.show_backend_card(True)
+            self._left.set_backend_status(False)
+            Snackbar(text="⚠  Failed to fetch", duration=2.5).open()
+
+    def _poll_backend_topology(self, dt) -> None:
+        if self.backend_connected:
+            threading.Thread(
+                target=self._async_poll,
+                args=(self.backend_url,),
+                daemon=True
+            ).start()
+
+    def _async_poll(self, url: str) -> None:
+        import urllib.request
+        import json
+
+        success = False
+        nodes_fetched = []
+        try:
+            req_url = f"{url}/api/mesh/topology"
+            req = urllib.request.Request(req_url, headers={'User-Agent': 'MeshNet-AI-App'})
+            with urllib.request.urlopen(req, timeout=3.0) as response:
+                if response.status == 200:
+                    data = json.loads(response.read().decode('utf-8'))
+                    nodes_data = data.get("nodes")
+                    if isinstance(nodes_data, list):
+                        nodes_fetched = nodes_data
+                        success = True
+        except Exception:
+            pass
+
+        if success:
+            Clock.schedule_once(lambda dt: self._on_poll_success(nodes_fetched), 0)
+        else:
+            Clock.schedule_once(lambda dt: self._on_poll_failure(), 0)
+
+    def _on_poll_success(self, nodes_data: list) -> None:
+        parsed_nodes = []
+        for n_dict in nodes_data:
+            parsed_nodes.append(self._parse_backend_node(n_dict))
+        self._backend_nodes = parsed_nodes
+        self._refresh_topology()
+
+    def _on_poll_failure(self) -> None:
+        if self.backend_connected:
+            self.backend_connected = False
+            self._left.show_backend_card(True)
+            self._left.set_backend_status(False)
+            self._refresh_topology()
+            Snackbar(text="⚠  Lost connection to backend. Reverting to Offline Mode.", duration=3).open()
+
+    def _parse_backend_node(self, data: dict) -> MeshNode:
+        from routing import parse_backend_node
+        return parse_backend_node(data)
+
     # ── Routing & peer refresh ────────────────────────────────────────────────
 
     def _refresh_topology(self) -> None:
         """Compute a fresh routing result and push it to all UI elements."""
-        self._nodes          = mock_topology()
+        if self.backend_connected and self._backend_nodes:
+            self._nodes = self._backend_nodes
+        else:
+            self._nodes = mock_topology()
+
         self._current_result = self._routing_engine.compute(self._nodes)
 
         # Update peer list
