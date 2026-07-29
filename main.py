@@ -71,10 +71,16 @@ class MeshNetApp(MDApp):
             self._request_android_permissions()
         # Hardware init runs on all platforms (graceful no-op on desktop)
         self._hw.initialise()
+        # Start local backend HTTP server binding to 0.0.0.0:4000
+        from backend_server import start_backend_server
+        start_backend_server()
 
     def on_stop(self) -> None:
         self.root.shutdown()          # propagates to all sub-managers
         self._hw.shutdown()
+        # Shut down local backend HTTP server
+        from backend_server import stop_backend_server
+        stop_backend_server()
 
     # ── Internal helpers ──────────────────────────────────────────────────────
     @staticmethod
