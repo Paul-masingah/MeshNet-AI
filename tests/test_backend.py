@@ -195,3 +195,52 @@ def test_webrtc_signaling_flow():
     assert len(answers) == 1
     assert answers[0]["sender_node_id"] == "TEST-TARGET"
     assert answers[0]["answer"]["type"] == "answer"
+
+
+def test_frontend_backend_seamless_integration():
+    """
+    Simulates frontend connectivity and data flow with the offline backend server.
+    Ensures they are connected and work seamlessly together:
+      1. Query backend for active node topology
+      2. Parse the fetched JSON nodes into MeshNode models (mirroring frontend logic)
+      3. Run RoutingEngine computations on the parsed dataset
+      4. Simulate frontend triggering an SOS broadcast on the computed path
+    """
+    from routing import RoutingEngine, parse_backend_node
+
+    # Step 1: Query backend topology
+    status, headers, body = _make_request(f"{BASE_URL}/api/mesh/topology")
+    assert status == 200
+    data = json.loads(body)
+    assert data["status"] == "SUCCESS"
+    assert "nodes" in data
+
+    # Step 2: Parse fetched JSON nodes into MeshNode models (frontend simulation)
+    nodes_fetched = data["nodes"]
+    assert len(nodes_fetched) > 0
+    parsed_nodes = []
+    for node_dict in nodes_fetched:
+        parsed_nodes.append(parse_backend_node(node_dict))
+
+    # Step 3: Run RoutingEngine computation on the parsed dataset
+    router = RoutingEngine()
+    result = router.compute(parsed_nodes)
+    assert len(result.stable_nodes) > 0
+    assert len(result.optimal_path) > 0
+    assert result.path_quality > 0.0
+
+    # Step 4: Simulate frontend triggering an SOS broadcast along the computed path
+    msg_payload = {
+        "scenario": "Flood",
+        "message": f"[FLOOD] SOS - Help requested. Path Quality: {result.path_quality:.2%}",
+        "origin_node": result.optimal_path[0]
+    }
+    status, headers, body = _make_request(
+        f"{BASE_URL}/api/mesh/message", data=msg_payload, method="POST"
+    )
+    assert status == 200
+    res_data = json.loads(body)
+    assert res_data["status"] == "SUCCESS"
+    assert "packet_id" in res_data
+    assert res_data["scenario"] == "Flood"
+    assert res_data["optimal_path"] == result.optimal_path
