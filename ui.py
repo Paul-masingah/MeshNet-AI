@@ -100,17 +100,35 @@ class PeerListItem(TwoLineIconListItem):
 
     def __init__(self, node: MeshNode, score: float, **kwargs):
         bat_str    = f"{node.battery_level:.0f}%"
-        hq_flag    = " 🛰 HQ" if node.has_weather_hq_signal else ""
-        score_str  = f"Score: {score:.3f}{hq_flag}"
+        # Colorize battery level based on threshold
+        if node.battery_level < 30:
+            bat_display = f"[color=ff4444]🪫 {bat_str}[/color]"
+        elif node.battery_level < 60:
+            bat_display = f"[color=ffaa00]🔋 {bat_str}[/color]"
+        else:
+            bat_display = f"[color=26d973]🔋 {bat_str}[/color]"
+
+        hq_flag    = " [color=ffaa00][b]🛰 HQ[/b][/color]" if node.has_weather_hq_signal else ""
+        score_str  = f"Score: [b]{score:.3f}[/b]{hq_flag}"
 
         super().__init__(
-            text       = f"{node.node_id}  [{node.device_type.upper()}]"
-                         f"  🔋{bat_str}",
+            text       = f"[b]{node.node_id}[/b]  ([color=3399ff]{node.device_type.upper()}[/color])  {bat_display}",
             secondary_text = score_str,
+            theme_text_color = "Custom",
+            text_color = (0.9, 0.95, 1, 1),
+            secondary_theme_text_color = "Custom",
+            secondary_text_color = (0.7, 0.75, 0.8, 1),
             **kwargs,
         )
         icon_name = "access-point-check" if node.is_active else "access-point-remove"
-        self.add_widget(IconLeftWidget(icon=icon_name))
+        icon_widget = IconLeftWidget(icon=icon_name)
+        if node.is_active:
+            icon_widget.theme_text_color = "Custom"
+            icon_widget.text_color = (0.15, 0.85, 0.4, 1.0) # Cyber Green
+        else:
+            icon_widget.theme_text_color = "Custom"
+            icon_widget.text_color = (0.85, 0.15, 0.15, 1.0) # Cyber Red
+        self.add_widget(icon_widget)
 
 
 # ── Hop log panel ─────────────────────────────────────────────────────────────
@@ -130,11 +148,13 @@ class HopLogView(ScrollView):
     def append_log(self, text: str) -> None:
         self._count += 1
         label = MDLabel(
-            text         = f"[{self._count:03d}]  {text}",
+            text         = f"[color=3399ff][b][{self._count:03d}][/b][/color]  {text}",
             font_style   = "Caption",
-            theme_text_color = "Secondary",
+            theme_text_color = "Custom",
+            text_color   = (0.85, 0.9, 0.95, 1),
             size_hint_y  = None,
             height       = 28,
+            markup       = True,
         )
         self._list.add_widget(label)
         # Auto-scroll to bottom
@@ -166,9 +186,9 @@ class BackendConnectionCard(MDCard):
         self.height = "165dp"
         self.elevation = 4
 
-        # Blue-ish background and custom border line
-        self.md_bg_color = (0.07, 0.11, 0.2, 1)
-        self.line_color = (0.12, 0.45, 0.9, 0.5)
+        # Deep obsidian background and subtle cyan/blue border
+        self.md_bg_color = (0.05, 0.07, 0.12, 1)
+        self.line_color = (0.12, 0.45, 0.9, 0.4)
         self.line_width = 1.2
 
         self._connect_cb = connect_callback
@@ -191,7 +211,8 @@ class BackendConnectionCard(MDCard):
         title_label = MDLabel(
             text="[b]No MeshNet Found[/b]",
             font_style="Subtitle1",
-            theme_text_color="Primary",
+            theme_text_color="Custom",
+            text_color=(0.9, 0.95, 1, 1),
             markup=True
         )
         self.retry_button = MDRaisedButton(
@@ -230,7 +251,7 @@ class BackendConnectionCard(MDCard):
             text="http://192.168.x.x:4000",
             hint_text="http://192.168.x.x:4000",
             multiline=False,
-            background_color=(0.04, 0.06, 0.12, 1),
+            background_color=(0.03, 0.04, 0.08, 1),
             foreground_color=(0.9, 0.95, 1, 1),
             cursor_color=(0.12, 0.45, 0.9, 1),
             padding=[8, 10, 8, 8],
@@ -274,6 +295,16 @@ class BackendConnectionCard(MDCard):
             self._connect_cb(self.url_input.text, is_retry=False)
 
 
+# ── Custom Slate Divider ──────────────────────────────────────────────────────
+
+def CustomDivider():
+    return MDBoxLayout(
+        size_hint_y=None,
+        height="1.2dp",
+        md_bg_color=(0.12, 0.16, 0.25, 0.4), # Slate divider line
+    )
+
+
 # ── Left panel ────────────────────────────────────────────────────────────────
 
 class LeftPanel(MDCard):
@@ -294,10 +325,12 @@ class LeftPanel(MDCard):
 
         # ── Header ───────────────────────────────────────────────────────────
         self._header = MDTopAppBar(
-            title          = "System Monitor",
+            title          = "📡  MeshNet Monitor",
             size_hint_y    = None,
-            height         = "56dp",
+            height         = "50dp",
             elevation      = 0,
+            md_bg_color    = (0.08, 0.11, 0.18, 1),
+            specific_text_color = (0.9, 0.95, 1, 1),
         )
         self.add_widget(self._header)
 
@@ -311,6 +344,8 @@ class LeftPanel(MDCard):
         self._backend_container.add_widget(self._backend_card)
         self.add_widget(self._backend_container)
 
+        self.add_widget(CustomDivider())
+
         # ── Status indicators row ─────────────────────────────────────────────
         self._status_row = MDBoxLayout(
             orientation = "horizontal",
@@ -320,29 +355,39 @@ class LeftPanel(MDCard):
         )
         self._bt_label   = MDLabel(
             text             = "BT: --",
-            theme_text_color = "Secondary",
+            theme_text_color = "Custom",
+            text_color       = (0.9, 0.95, 1, 1),
             font_style       = "Caption",
+            markup           = True,
         )
         self._wifi_label = MDLabel(
             text             = "WiFi: --",
-            theme_text_color = "Secondary",
+            theme_text_color = "Custom",
+            text_color       = (0.9, 0.95, 1, 1),
             font_style       = "Caption",
+            markup           = True,
         )
         self._log_label = MDLabel(
             text             = "Logs: 0",
-            theme_text_color = "Hint",
+            theme_text_color = "Custom",
+            text_color       = (0.9, 0.95, 1, 1),
             font_style       = "Caption",
+            markup           = True,
         )
         self._backend_label = MDLabel(
             text             = "Backend: OFFLINE",
-            theme_text_color = "Error",
+            theme_text_color = "Custom",
+            text_color       = (0.9, 0.95, 1, 1),
             font_style       = "Caption",
+            markup           = True,
         )
         self._status_row.add_widget(self._bt_label)
         self._status_row.add_widget(self._wifi_label)
         self._status_row.add_widget(self._log_label)
         self._status_row.add_widget(self._backend_label)
         self.add_widget(self._status_row)
+
+        self.add_widget(CustomDivider())
 
         # ── Scenario selector row ─────────────────────────────────────────────
         scenario_row = MDBoxLayout(
@@ -352,18 +397,25 @@ class LeftPanel(MDCard):
             spacing     = "8dp",
         )
         self._scenario_label = MDLabel(
-            text      = "Scenario:",
-            size_hint_x = 0.35,
-            font_style= "Button",
+            text      = "[b]Scenario:[/b]",
+            size_hint_x = 0.30,
+            font_style= "Subtitle2",
+            theme_text_color = "Custom",
+            text_color = (0.9, 0.95, 1, 1),
+            markup    = True,
         )
         scenario_row.add_widget(self._scenario_label)
 
+        self._scenario_buttons = {}
         for name in SCENARIO_NAMES:
-            btn = MDFlatButton(
+            btn = MDRaisedButton(
                 text        = name,
+                size_hint_x = 0.23,
+                font_style  = "Caption",
                 on_release  = lambda x, n=name: self.set_scenario(n),
             )
             scenario_row.add_widget(btn)
+            self._scenario_buttons[name] = btn
         self.add_widget(scenario_row)
 
         # ── Scenario description label ────────────────────────────────────────
@@ -376,38 +428,53 @@ class LeftPanel(MDCard):
         )
         self.add_widget(self._scenario_desc)
 
+        self.add_widget(CustomDivider())
+
         # ── Section: Active peers ─────────────────────────────────────────────
         self.add_widget(MDLabel(
-            text       = "Active Peers",
-            font_style = "Subtitle1",
+            text       = "👥 [b]Active Peers[/b]",
+            font_style = "Subtitle2",
             size_hint_y= None,
             height     = "32dp",
+            markup     = True,
+            theme_text_color = "Custom",
+            text_color = (0.12, 0.45, 0.9, 1),
         ))
         self._peer_scroll = ScrollView(size_hint_y=0.35)
         self._peer_list   = MDList()
         self._peer_scroll.add_widget(self._peer_list)
         self.add_widget(self._peer_scroll)
 
+        self.add_widget(CustomDivider())
+
         # ── Section: Broadcast log ────────────────────────────────────────────
         self.add_widget(MDLabel(
-            text       = "Broadcast Log",
-            font_style = "Subtitle1",
+            text       = "📶 [b]Broadcast Log[/b]",
+            font_style = "Subtitle2",
             size_hint_y= None,
             height     = "32dp",
+            markup     = True,
+            theme_text_color = "Custom",
+            text_color = (0.12, 0.45, 0.9, 1),
         ))
         self._hop_log = HopLogView(size_hint_y=0.30)
         self.add_widget(self._hop_log)
+
+        self.add_widget(CustomDivider())
 
         # ── SOS broadcast button ──────────────────────────────────────────────
         self._sos_button = MDRaisedButton(
             text        = "  📡  BROADCAST SOS  ",
             font_style  = "H6",
-            md_bg_color = (0.85, 0.1, 0.1, 1),
+            md_bg_color = (0.85, 0.15, 0.15, 1),
             size_hint_y = None,
             height      = "64dp",
             on_release  = self._on_sos_pressed,
         )
         self.add_widget(self._sos_button)
+
+        # Initialize scenario buttons highlighting
+        self.set_scenario(self.current_scenario)
 
         # ── Internal state ────────────────────────────────────────────────────
         self._broadcasting = False
@@ -428,25 +495,56 @@ class LeftPanel(MDCard):
 
     def set_backend_status(self, connected: bool, url: str = "") -> None:
         if connected:
-            self._backend_label.text = "Backend: ONLINE"
-            self._backend_label.theme_text_color = "Custom"
-            self._backend_label.text_color = (0.15, 0.85, 0.4, 1.0)
+            self._backend_label.text = "🌐 [b]Backend[/b]: [color=26d973]ONLINE[/color]"
         else:
-            self._backend_label.text = "Backend: OFFLINE"
-            self._backend_label.theme_text_color = "Error"
+            self._backend_label.text = "🌐 [b]Backend[/b]: [color=ff4444]OFFLINE[/color]"
 
     def set_hardware_state(self, bt_state: str, wifi_state: str) -> None:
-        self._bt_label.text   = f"BT: {bt_state}"
-        self._wifi_label.text = f"WiFi: {wifi_state}"
+        # Bluetooth formatting
+        if bt_state in ("ON", "STUB_ON"):
+            bt_text = "🔵 [b]BT[/b]: [color=3399ff]ON[/color]"
+        elif bt_state in ("TURNING_ON", "TURNING_OFF"):
+            bt_text = "⏳ [b]BT[/b]: [color=ffaa00]WAIT[/color]"
+        else:
+            bt_text = "⚪ [b]BT[/b]: [color=888888]OFF[/color]"
+
+        # Wi-Fi formatting
+        if wifi_state in ("ENABLED", "STUB_ON"):
+            wifi_text = "📶 [b]WiFi[/b]: [color=26d973]ON[/color]"
+        elif wifi_state in ("ENABLING", "DISABLING"):
+            wifi_text = "⏳ [b]WiFi[/b]: [color=ffaa00]WAIT[/color]"
+        else:
+            wifi_text = "⚪ [b]WiFi[/b]: [color=888888]OFF[/color]"
+
+        self._bt_label.text = bt_text
+        self._wifi_label.text = wifi_text
 
     def set_log_count(self, count: int) -> None:
-        self._log_label.text = f"Logs: {count}"
+        self._log_label.text = f"📁 [b]Logs[/b]: [color=ffaa00]{count}[/color]"
 
     def set_scenario(self, name: str) -> None:
         self.current_scenario       = name
         self._scenario_desc.text    = SCENARIOS[name]["description"]
         self._scenario_label.text   = f"Scenario: {name}"
         logger.info("[UI] Scenario set to: %s", name)
+
+        # Update button styles dynamically
+        for n, btn in self._scenario_buttons.items():
+            if n == name:
+                # Active styling with distinct scenario colors
+                if n == "Flood":
+                    btn.md_bg_color = (0.12, 0.45, 0.9, 1)      # Cyber Blue
+                    btn.text_color = (1, 1, 1, 1)
+                elif n == "Earthquake":
+                    btn.md_bg_color = (0.9, 0.55, 0.1, 1)      # Cyber Orange
+                    btn.text_color = (1, 1, 1, 1)
+                elif n == "War Zone":
+                    btn.md_bg_color = (0.85, 0.15, 0.15, 1)    # Cyber Red
+                    btn.text_color = (1, 1, 1, 1)
+            else:
+                # Inactive styling - subtle and blends with card background
+                btn.md_bg_color = (0.12, 0.16, 0.25, 0.6)
+                btn.text_color = (0.6, 0.65, 0.75, 1)
 
     def populate_peers(self, nodes: list[MeshNode]) -> None:
         """Refresh the peer list with routing-scored nodes."""
@@ -456,8 +554,14 @@ class LeftPanel(MDCard):
             self._peer_list.add_widget(item)
 
     def log_hop(self, hop_idx: int, node_id: str, status: str) -> None:
-        arrow = "→" if status == "TX" else "✔"
-        text  = f"Hop {hop_idx + 1:02d} {arrow} {node_id}  [{status}]"
+        if status == "TX":
+            arrow = "[color=1a8cff]→[/color]"
+            status_display = "[color=1a8cff][b]TX[/b][/color]"
+        else:
+            arrow = "[color=26d973]✔[/color]"
+            status_display = "[color=26d973][b]RX[/b][/color]"
+
+        text  = f"Hop [b]{hop_idx + 1:02d}[/b] {arrow} [b]{node_id}[/b]  [{status_display}]"
         self._hop_log.append_log(text)
 
     def set_broadcast_callback(self, cb) -> None:
@@ -466,9 +570,12 @@ class LeftPanel(MDCard):
     def set_broadcasting(self, active: bool) -> None:
         self._broadcasting = active
         self._sos_button.disabled = active
-        self._sos_button.text = (
-            "  ⏳  Broadcasting…  " if active else "  📡  BROADCAST SOS  "
-        )
+        if active:
+            self._sos_button.text = "  ⏳  Broadcasting…  "
+            self._sos_button.md_bg_color = (0.3, 0.3, 0.35, 1)
+        else:
+            self._sos_button.text = "  📡  BROADCAST SOS  "
+            self._sos_button.md_bg_color = (0.85, 0.15, 0.15, 1)
 
     # ── Internal handlers ─────────────────────────────────────────────────────
 
@@ -504,15 +611,20 @@ class RightPanel(MDCard):
             padding     = ["8dp", "0dp"],
         )
         toolbar.add_widget(MDLabel(
-            text       = "🗺  Offline Map",
-            font_style = "Subtitle1",
+            text       = "🗺️  [b]Offline Map[/b]",
+            font_style = "Subtitle2",
+            theme_text_color = "Custom",
+            text_color = (0.12, 0.45, 0.9, 1),
             size_hint_x= 0.5,
+            markup     = True,
         ))
 
         # Satellite toggle
         self._sat_label = MDLabel(
             text        = "Satellite",
             font_style  = "Caption",
+            theme_text_color = "Custom",
+            text_color = (0.9, 0.95, 1, 1),
             size_hint_x = None,
             width       = "70dp",
         )
@@ -525,6 +637,8 @@ class RightPanel(MDCard):
         # Centre-path button
         self._centre_btn = MDIconButton(
             icon       = "crosshairs-gps",
+            theme_text_color = "Custom",
+            text_color = (0.12, 0.45, 0.9, 1),
             on_release = self._on_centre_pressed,
         )
 
@@ -543,13 +657,25 @@ class RightPanel(MDCard):
                 size_hint  = (1, 1),
             )
         except ImportError:
-            # Fallback placeholder when mapview garden package is absent
-            from kivy.uix.label import Label
-            self._map_view = Label(
-                text             = "[Map not available — install kivy_garden.mapview]",
-                color            = (0.5, 0.5, 0.5, 1),
-                halign           = "center",
+            # Beautiful fallback placeholder layout when mapview garden package is absent
+            fallback = MDBoxLayout(
+                orientation="vertical",
+                padding="24dp",
+                spacing="12dp",
+                md_bg_color=(0.05, 0.07, 0.12, 1),
+                radius=[8, 8, 8, 8],
             )
+            fallback.add_widget(MDLabel(
+                text="[color=ff9800][size=48dp]🗺️[/size][/color]\n\n"
+                     "[b][size=18sp]Offline Map Simulation[/size][/b]\n\n"
+                     "[size=13sp][color=a0aec0]kivy_garden.mapview is not active on this environment.[/color]\n"
+                     "[color=a0aec0]Standard offline tile routing path will be dynamically rendered on deployment.[/color][/size]",
+                halign="center",
+                markup=True,
+                theme_text_color="Custom",
+                text_color=(0.9, 0.95, 1, 1),
+            ))
+            self._map_view = fallback
 
         self.add_widget(self._map_view)
 
