@@ -38,25 +38,25 @@
 # Provides the dark surface colour and consistent border radius.
 
 <BackendConnectionCard>:
-    md_bg_color: (0.07, 0.11, 0.2, 1)
+    md_bg_color: (0.05, 0.07, 0.12, 1)
     radius: [12, 12, 12, 12]
     elevation: 4
-    line_color: (0.12, 0.45, 0.9, 0.5)
+    line_color: (0.12, 0.45, 0.9, 0.4)
     line_width: dp(1.2)
 
 
 <LeftPanel>:
-    md_bg_color: app.theme_cls.bg_dark
+    md_bg_color: (0.08, 0.11, 0.18, 1)
     radius: [12, 12, 12, 12]
-    elevation: 6
+    elevation: 4
 
 
 # ─── RightPanel styling ───────────────────────────────────────────────────────
 
 <RightPanel>:
-    md_bg_color: app.theme_cls.bg_darkest if hasattr(app.theme_cls, 'bg_darkest') else app.theme_cls.bg_dark
+    md_bg_color: (0.08, 0.11, 0.18, 1)
     radius: [12, 12, 12, 12]
-    elevation: 6
+    elevation: 4
 
 
 # ─── PeerListItem styling ─────────────────────────────────────────────────────
@@ -103,10 +103,10 @@
 # ─── Root widget background ────────────────────────────────────────────────────
 
 <MeshNetRootWidget>:
-    md_bg_color: app.theme_cls.bg_dark if hasattr(app, 'theme_cls') else (0.12, 0.12, 0.14, 1)
+    md_bg_color: (0.04, 0.06, 0.10, 1)
     canvas.before:
         Color:
-            rgba: (0.10, 0.10, 0.13, 1)
+            rgba: (0.04, 0.06, 0.10, 1)
         Rectangle:
             pos:  self.pos
             size: self.size
